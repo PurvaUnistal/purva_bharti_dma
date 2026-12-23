@@ -6,13 +6,156 @@ import 'package:pbg_app/Utils/common_widgets/res/app_config.dart';
 import 'package:pbg_app/features/dashboard/domain/model/get_premise_type_model.dart';
 
 class DashboardHelper {
+  /// Normalizes dynamic API responses for `getConstant` endpoints that expect
+  /// a `Map<String, dynamic>`. Decodes JSON strings and safely returns `null`
+  /// for plain/empty/error strings or empty lists instead of throwing `TypeError`.
+  @visibleForTesting
+  static Map<String, dynamic>? parseConstantMap(
+    dynamic res, {
+    String tag = '',
+  }) {
+    dynamic normalized = res;
+    if (normalized is String) {
+      final trimmed = normalized.trim();
+      if (trimmed.isEmpty || trimmed.toLowerCase() == 'null') {
+        return null;
+      }
+      try {
+        normalized = jsonDecode(trimmed);
+      } catch (_) {
+        debugPrint("$tag non-JSON string response: $trimmed");
+        return null;
+      }
+    }
+
+    if (normalized is Map) {
+      if (normalized['error'] == true || normalized['status'] == false) {
+        debugPrint("$tag error map response: $normalized");
+        return null;
+      }
+      final result = <String, dynamic>{};
+      normalized.forEach((key, value) {
+        if (key != null) {
+          result[key.toString()] = value?.toString() ?? '';
+        }
+      });
+      return result;
+    }
+
+    if (normalized is List) {
+      if (normalized.isEmpty) return null;
+      final result = <String, dynamic>{};
+      for (final item in normalized) {
+        if (item is Map && item.containsKey('key')) {
+          final k = item['key']?.toString();
+          if (k != null) {
+            result[k] = item['value']?.toString() ?? '';
+          }
+        }
+      }
+      return result.isEmpty ? null : result;
+    }
+
+    return null;
+  }
+
+  /// Normalizes dynamic API responses for list endpoints. Decodes JSON strings,
+  /// unwraps `{data: [...]}` wrappers, and returns `[]` on non-list strings/errors.
+  @visibleForTesting
+  static List<dynamic> parseListResponse(
+    dynamic res, {
+    String tag = '',
+  }) {
+    dynamic normalized = res;
+    if (normalized is String) {
+      final trimmed = normalized.trim();
+      if (trimmed.isEmpty || trimmed.toLowerCase() == 'null') {
+        return <dynamic>[];
+      }
+      try {
+        normalized = jsonDecode(trimmed);
+      } catch (_) {
+        debugPrint("$tag non-JSON string response: $trimmed");
+        return <dynamic>[];
+      }
+    }
+
+    if (normalized is List) {
+      return normalized;
+    }
+
+    if (normalized is Map) {
+      for (final key in const ['data', 'result', 'list', 'records', 'items']) {
+        final wrapped = normalized[key];
+        if (wrapped is List) {
+          return wrapped;
+        }
+      }
+      debugPrint("$tag non-list response: $normalized");
+      return <dynamic>[];
+    }
+
+    return <dynamic>[];
+  }
+
+  static Future<List<T>?> _fetchConstantMapList<T>({
+    required BuildContext context,
+    required String urlEndPoint,
+    required List<T> Function(Map<String, dynamic> mapData) mapToList,
+    required Box<T>? box,
+    required String tag,
+  }) async {
+    try {
+      final res = await ApiHelperDio.getData(urlEndPoint: urlEndPoint);
+      if (res == null) return null;
+
+      final normalizedMap = parseConstantMap(res, tag: tag);
+      if (normalizedMap == null) {
+        return <T>[];
+      }
+
+      final List<T> response = mapToList(normalizedMap);
+      if (response.isNotEmpty && box != null && box.isOpen) {
+        await box.clear();
+        await box.addAll(response);
+      }
+      return response;
+    } catch (e) {
+      debugPrint("$tag-->${e.toString()}");
+      if (context.mounted) {
+        Utils.errorSnackBar(msg: e.toString(), context: context);
+      }
+      return null;
+    }
+  }
+
   static Future<GetLabelModel?> getLabelApi({
     required BuildContext context,
   }) async {
     try {
       final res = await ApiHelperDio.getData(urlEndPoint: AppUrl.getLabel);
       if (res != null) {
-        GetLabelModel response = GetLabelModel.fromJson(res);
+        dynamic decoded = res;
+        if (decoded is String) {
+          final trimmed = decoded.trim();
+          if (trimmed.isEmpty || trimmed.toLowerCase() == 'null') {
+            return null;
+          }
+          try {
+            decoded = jsonDecode(trimmed);
+          } catch (_) {
+            debugPrint("GetLabelModel non-JSON string: $trimmed");
+            return null;
+          }
+        }
+        if (decoded is! Map) {
+          debugPrint("GetLabelModel non-map response: $decoded");
+          return null;
+        }
+        final map = decoded is Map<String, dynamic>
+            ? decoded
+            : Map<String, dynamic>.from(decoded);
+        GetLabelModel response = GetLabelModel.fromJson(map);
         if (HiveDataBase.allLabelBox != null &&
             HiveDataBase.allLabelBox!.isOpen) {
           await HiveDataBase.allLabelBox!.clear();
@@ -21,8 +164,10 @@ class DashboardHelper {
         return response;
       }
     } catch (e) {
-      print("GetLabelModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
+      debugPrint("GetLabelModel-->${e.toString()}");
+      if (context.mounted) {
+        Utils.errorSnackBar(msg: e.toString(), context: context);
+      }
       return null;
     }
     return null;
@@ -30,107 +175,43 @@ class DashboardHelper {
 
   static Future<List<GetNotInterestedModel>?> getNotInterestedApi({
     required BuildContext context,
-  }) async {
-    try {
-      var res = await ApiHelperDio.getData(urlEndPoint: AppUrl.notInterested);
-      if (res != null) {
-        List<GetNotInterestedModel> response = GetNotInterestedModel.mapToList(
-          res,
-        );
-        if (response.isNotEmpty) {
-          if (HiveDataBase.notInterestedBox != null &&
-              HiveDataBase.notInterestedBox!.isOpen) {
-            await HiveDataBase.notInterestedBox!.clear();
-            await HiveDataBase.notInterestedBox!.addAll(response);
-          }
-        }
-        return response;
-      }
-    } catch (e) {
-      print("GetNotInterestedModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
-      return null;
-    }
-    return null;
-  }
+  }) => _fetchConstantMapList<GetNotInterestedModel>(
+    context: context,
+    urlEndPoint: AppUrl.notInterested,
+    mapToList: GetNotInterestedModel.mapToList,
+    box: HiveDataBase.notInterestedBox,
+    tag: 'GetNotInterestedModel',
+  );
 
   static Future<List<GetInitialDepositStatusModel>?>
-  getInitialDepositStatusApi({required BuildContext context}) async {
-    try {
-      var res = await ApiHelperDio.getData(
+  getInitialDepositStatusApi({required BuildContext context}) =>
+      _fetchConstantMapList<GetInitialDepositStatusModel>(
+        context: context,
         urlEndPoint: AppUrl.initialDepositStatus,
+        mapToList: GetInitialDepositStatusModel.mapToList,
+        box: HiveDataBase.initDepositStatusBox,
+        tag: 'GetInitialDepositStatusModel',
       );
-      if (res != null) {
-        List<GetInitialDepositStatusModel> response =
-        GetInitialDepositStatusModel.mapToList(res);
-        if (response.isNotEmpty) {
-          if (HiveDataBase.initDepositStatusBox != null &&
-              HiveDataBase.initDepositStatusBox!.isOpen) {
-            await HiveDataBase.initDepositStatusBox!.clear();
-            await HiveDataBase.initDepositStatusBox!.addAll(response);
-          }
-        }
-        return response;
-      }
-    } catch (e) {
-      print("GetInitialDepositStatusModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
-      return null;
-    }
-    return null;
-  }
 
   static Future<List<GetAcceptExtraFittingCostModel>?>
-  getAcceptExtraFittingCostApi({required BuildContext context}) async {
-    try {
-      var res = await ApiHelperDio.getData(
+  getAcceptExtraFittingCostApi({required BuildContext context}) =>
+      _fetchConstantMapList<GetAcceptExtraFittingCostModel>(
+        context: context,
         urlEndPoint: AppUrl.acceptExtraFittingCost,
+        mapToList: GetAcceptExtraFittingCostModel.mapToList,
+        box: HiveDataBase.acceptExtraFittingCostBox,
+        tag: 'GetAcceptExtraFittingCostModel',
       );
-      if (res != null) {
-        List<GetAcceptExtraFittingCostModel> response =
-        GetAcceptExtraFittingCostModel.mapToList(res);
-        if (response.isNotEmpty) {
-          if (HiveDataBase.acceptExtraFittingCostBox != null &&
-              HiveDataBase.acceptExtraFittingCostBox!.isOpen) {
-            await HiveDataBase.acceptExtraFittingCostBox!.clear();
-            await HiveDataBase.acceptExtraFittingCostBox!.addAll(response);
-          }
-        }
-        return response;
-      }
-    } catch (e) {
-      print("GetAcceptExtraFittingCostModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
-      return null;
-    }
-    return null;
-  }
 
   static Future<List<GetAcceptConversionPolicyModel>?>
-  getAcceptConversionPolicyApi({required BuildContext context}) async {
-    try {
-      var res = await ApiHelperDio.getData(
+  getAcceptConversionPolicyApi({required BuildContext context}) =>
+      _fetchConstantMapList<GetAcceptConversionPolicyModel>(
+        context: context,
         urlEndPoint: AppUrl.acceptConversionPolicy,
+        mapToList: GetAcceptConversionPolicyModel.mapToList,
+        box: HiveDataBase.acceptConversionPolicyBox,
+        tag: 'GetAcceptConversionPolicyModel',
       );
-      if (res != null) {
-        List<GetAcceptConversionPolicyModel> list =
-        GetAcceptConversionPolicyModel.mapToList(res);
-        if (res.isNotEmpty) {
-          if (HiveDataBase.acceptConversionPolicyBox != null &&
-              HiveDataBase.acceptConversionPolicyBox!.isOpen) {
-            await HiveDataBase.acceptConversionPolicyBox!.clear();
-            await HiveDataBase.acceptConversionPolicyBox!.addAll(list);
-          }
-        }
-        return list;
-      }
-    } catch (e) {
-      print("GetAcceptConversionPolicyModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
-      return null;
-    }
-    return null;
-  }
 
   static Future<List<GetAllDistrictModel>?> getAllDistrictModelApi({
     required BuildContext context,
@@ -141,14 +222,20 @@ class DashboardHelper {
         urlEndPoint: AppUrl.getAllDistrict + schema,
       );
       if (res != null) {
-        List<GetAllDistrictModel> list =
-        res
+        final rawList = parseListResponse(res, tag: 'GetAllDistrictModel');
+        List<GetAllDistrictModel> list = rawList
+            .whereType<Map>()
             .map<GetAllDistrictModel>(
-              (json) => GetAllDistrictModel.fromJson(json),
-        )
+              (json) => GetAllDistrictModel.fromJson(
+                json is Map<String, dynamic>
+                    ? json
+                    : Map<String, dynamic>.from(json),
+              ),
+            )
             .toList();
         if (HiveDataBase.allDistrictBox != null &&
-            HiveDataBase.allDistrictBox!.isOpen) {
+            HiveDataBase.allDistrictBox!.isOpen &&
+            list.isNotEmpty) {
           await HiveDataBase.allDistrictBox!.clear();
           await HiveDataBase.allDistrictBox!.addAll(list);
         }
@@ -156,8 +243,10 @@ class DashboardHelper {
         return list;
       }
     } catch (e) {
-      print("GetAllDistrictModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
+      debugPrint("GetAllDistrictModel-->${e.toString()}");
+      if (context.mounted) {
+        Utils.errorSnackBar(msg: e.toString(), context: context);
+      }
       return null;
     }
     return null;
@@ -165,259 +254,103 @@ class DashboardHelper {
 
   static Future<List<GetResidentStatusModel>?> getResidentStatusApi({
     required BuildContext context,
-  }) async {
-    try {
-      var res = await ApiHelperDio.getData(urlEndPoint: AppUrl.residentStatus);
-      if (res != null) {
-        List<GetResidentStatusModel> response =
-        GetResidentStatusModel.mapToList(res);
-        if (response.isNotEmpty) {
-          if (HiveDataBase.resStatusBox != null &&
-              HiveDataBase.resStatusBox!.isOpen) {
-            await HiveDataBase.resStatusBox!.clear();
-            await HiveDataBase.resStatusBox!.addAll(response);
-          }
-        }
-        return response;
-      }
-    } catch (e) {
-      print("GetResidentStatusModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
-      return null;
-    }
-    return null;
-  }
+  }) => _fetchConstantMapList<GetResidentStatusModel>(
+    context: context,
+    urlEndPoint: AppUrl.residentStatus,
+    mapToList: GetResidentStatusModel.mapToList,
+    box: HiveDataBase.resStatusBox,
+    tag: 'GetResidentStatusModel',
+  );
 
   static Future<List<GetModeOfDepositModel>?> getModeOfDepositApi({
     required BuildContext context,
-  }) async {
-    try {
-      var res = await ApiHelperDio.getData(urlEndPoint: AppUrl.modeOfDeposit);
-      if (res != null) {
-        List<GetModeOfDepositModel> response = GetModeOfDepositModel.mapToList(
-          res,
-        );
-        if (HiveDataBase.modeOfDepositBox != null &&
-            HiveDataBase.modeOfDepositBox!.isOpen) {
-          await HiveDataBase.modeOfDepositBox!.clear();
-          await HiveDataBase.modeOfDepositBox!.addAll(response);
-        }
-
-        return response;
-      }
-    } catch (e) {
-      print("GetModeOfDepositModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
-      return null;
-    }
-    return null;
-  }
+  }) => _fetchConstantMapList<GetModeOfDepositModel>(
+    context: context,
+    urlEndPoint: AppUrl.modeOfDeposit,
+    mapToList: GetModeOfDepositModel.mapToList,
+    box: HiveDataBase.modeOfDepositBox,
+    tag: 'GetModeOfDepositModel',
+  );
 
   static Future<List<GetEBillingModel>?> getEBillingApi({
     required BuildContext context,
-  }) async {
-    try {
-      var res = await ApiHelperDio.getData(urlEndPoint: AppUrl.eBilling);
-      if (res != null) {
-        List<GetEBillingModel> response = GetEBillingModel.mapToList(res);
-        if (response.isNotEmpty) {
-          if (HiveDataBase.eBillingBox != null &&
-              HiveDataBase.eBillingBox!.isOpen) {
-            await HiveDataBase.eBillingBox!.clear();
-            await HiveDataBase.eBillingBox!.addAll(response);
-          }
-        }
-        return response;
-      }
-    } catch (e) {
-      print("GetEBillingModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
-      return null;
-    }
-    return null;
-  }
+  }) => _fetchConstantMapList<GetEBillingModel>(
+    context: context,
+    urlEndPoint: AppUrl.eBilling,
+    mapToList: GetEBillingModel.mapToList,
+    box: HiveDataBase.eBillingBox,
+    tag: 'GetEBillingModel',
+  );
 
   static Future<List<GetKycDocModel>?> getKycDocApi({
     required BuildContext context,
-  }) async {
-    try {
-      var res = await ApiHelperDio.getData(urlEndPoint: AppUrl.kycDoc);
-      log("resKycDoc-->${res}");
-      if (res != null) {
-        List<GetKycDocModel> response = GetKycDocModel.mapToList(res);
-        log("responseKycDoc-->${response}");
-        if (response.isNotEmpty) {
-          if (HiveDataBase.kycDocBox != null &&
-              HiveDataBase.kycDocBox!.isOpen) {
-            await HiveDataBase.kycDocBox!.clear();
-            await HiveDataBase.kycDocBox!.addAll(response);
-          }
-        }
-        return response;
-      }
-    } catch (e) {
-      print("GetKycDocModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
-      return null;
-    }
-    return null;
-  }
+  }) => _fetchConstantMapList<GetKycDocModel>(
+    context: context,
+    urlEndPoint: AppUrl.kycDoc,
+    mapToList: GetKycDocModel.mapToList,
+    box: HiveDataBase.kycDocBox,
+    tag: 'GetKycDocModel',
+  );
 
   static Future<List<GetOwnershipProofModel>?> getOwnershipProofApi({
     required BuildContext context,
-  }) async {
-    try {
-      final res = await ApiHelperDio.getData(
-        urlEndPoint: AppUrl.ownershipProof,
-      );
-      if (res != null) {
-        List<GetOwnershipProofModel> response =
-        GetOwnershipProofModel.mapToList(res);
-        if (response.isNotEmpty) {
-          if (HiveDataBase.ownershipProofBox != null &&
-              HiveDataBase.ownershipProofBox!.isOpen) {
-            await HiveDataBase.ownershipProofBox!.clear();
-            await HiveDataBase.ownershipProofBox!.addAll(response);
-          }
-        }
-        return response;
-      }
-    } catch (e) {
-      print("ownershipProofRes-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
-      return null;
-    }
-    return null;
-  }
+  }) => _fetchConstantMapList<GetOwnershipProofModel>(
+    context: context,
+    urlEndPoint: AppUrl.ownershipProof,
+    mapToList: GetOwnershipProofModel.mapToList,
+    box: HiveDataBase.ownershipProofBox,
+    tag: 'GetOwnershipProofModel',
+  );
 
   static Future<List<GetIdentityProofModel>?> getIdentityProofApi({
     required BuildContext context,
-  }) async {
-    try {
-      var res = await ApiHelperDio.getData(urlEndPoint: AppUrl.identityProof);
-      if (res != null) {
-        List<GetIdentityProofModel> response = GetIdentityProofModel.mapToList(
-          res,
-        );
-        if (response.isNotEmpty) {
-          if (HiveDataBase.idProofBox != null &&
-              HiveDataBase.idProofBox!.isOpen) {
-            await HiveDataBase.idProofBox!.clear();
-            await HiveDataBase.idProofBox!.addAll(response);
-          }
-        }
-        return response;
-      }
-    } catch (e) {
-      print("GetIdentityProofModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
-      return null;
-    }
-    return null;
-  }
+  }) => _fetchConstantMapList<GetIdentityProofModel>(
+    context: context,
+    urlEndPoint: AppUrl.identityProof,
+    mapToList: GetIdentityProofModel.mapToList,
+    box: HiveDataBase.idProofBox,
+    tag: 'GetIdentityProofModel',
+  );
 
   static Future<List<GetGuardianTypeModel>?> getGuardianTypeApi({
     required BuildContext context,
-  }) async {
-    try {
-      var res = await ApiHelperDio.getData(urlEndPoint: AppUrl.guardianType);
-      if (res != null) {
-        List<GetGuardianTypeModel> response = GetGuardianTypeModel.mapToList(
-          res,
-        );
-        if (response.isNotEmpty) {
-          if (HiveDataBase.guardianTypeBox != null &&
-              HiveDataBase.guardianTypeBox!.isOpen) {
-            await HiveDataBase.guardianTypeBox!.clear();
-            await HiveDataBase.guardianTypeBox!.addAll(response);
-          }
-        }
-        return response;
-      }
-    } catch (e) {
-      print("GetGuardianTypeModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
-      return null;
-    }
-    return null;
-  }
+  }) => _fetchConstantMapList<GetGuardianTypeModel>(
+    context: context,
+    urlEndPoint: AppUrl.guardianType,
+    mapToList: GetGuardianTypeModel.mapToList,
+    box: HiveDataBase.guardianTypeBox,
+    tag: 'GetGuardianTypeModel',
+  );
 
   static Future<List<GetExistingCookingFuelModel>?> getExistingCookingFuelApi({
     required BuildContext context,
-  }) async {
-    try {
-      var res = await ApiHelperDio.getData(
-        urlEndPoint: AppUrl.existingCookingFuel,
-      );
-      if (res != null) {
-        List<GetExistingCookingFuelModel> response =
-        GetExistingCookingFuelModel.mapToList(res);
-        if (response.isNotEmpty) {
-          if (HiveDataBase.cookingFuelBox != null &&
-              HiveDataBase.cookingFuelBox!.isOpen) {
-            await HiveDataBase.cookingFuelBox!.clear();
-            await HiveDataBase.cookingFuelBox!.addAll(response);
-          }
-        }
-        return response;
-      }
-    } catch (e) {
-      print("GetExistingCookingFuelModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
-      return null;
-    }
-    return null;
-  }
+  }) => _fetchConstantMapList<GetExistingCookingFuelModel>(
+    context: context,
+    urlEndPoint: AppUrl.existingCookingFuel,
+    mapToList: GetExistingCookingFuelModel.mapToList,
+    box: HiveDataBase.cookingFuelBox,
+    tag: 'GetExistingCookingFuelModel',
+  );
 
   static Future<List<GetSocietyAllowModel>?> getSocietyAllowApi({
     required BuildContext context,
-  }) async {
-    try {
-      var res = await ApiHelperDio.getData(urlEndPoint: AppUrl.societyAllow);
-      if (res != null) {
-        List<GetSocietyAllowModel> response = GetSocietyAllowModel.mapToList(
-          res,
-        );
-        if (response.isNotEmpty) {
-          if (HiveDataBase.societyAllowBox != null &&
-              HiveDataBase.societyAllowBox!.isOpen) {
-            await HiveDataBase.societyAllowBox!.clear();
-            await HiveDataBase.societyAllowBox!.addAll(response);
-          }
-        }
-        return response;
-      }
-    } catch (e) {
-      print("GetSocietyAllowModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
-      return null;
-    }
-    return null;
-  }
+  }) => _fetchConstantMapList<GetSocietyAllowModel>(
+    context: context,
+    urlEndPoint: AppUrl.societyAllow,
+    mapToList: GetSocietyAllowModel.mapToList,
+    box: HiveDataBase.societyAllowBox,
+    tag: 'GetSocietyAllowModel',
+  );
 
   static Future<List<GetPremiseTypeModel>?> getPremiseTypeApi({
     required BuildContext context,
-  }) async {
-    try {
-      var res = await ApiHelperDio.getData(urlEndPoint: AppUrl.premiseType);
-      if (res != null) {
-        List<GetPremiseTypeModel> response = GetPremiseTypeModel.mapToList(res);
-        if (response.isNotEmpty) {
-          if (HiveDataBase.premiseTypeBox != null &&
-              HiveDataBase.premiseTypeBox!.isOpen) {
-            await HiveDataBase.premiseTypeBox!.clear();
-            await HiveDataBase.premiseTypeBox!.addAll(response);
-          }
-        }
-        return response;
-      }
-    } catch (e) {
-      print("GetSocietyAllowModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
-      return null;
-    }
-    return null;
-  }
+  }) => _fetchConstantMapList<GetPremiseTypeModel>(
+    context: context,
+    urlEndPoint: AppUrl.premiseType,
+    mapToList: GetPremiseTypeModel.mapToList,
+    box: HiveDataBase.premiseTypeBox,
+    tag: 'GetPremiseTypeModel',
+  );
 
   static Future<List<GetPropertyClassModel>?> getPropertyClassApi({
     required BuildContext context,
@@ -428,13 +361,18 @@ class DashboardHelper {
         urlEndPoint: AppUrl.getPropertyClass + schema,
       );
       if (res != null) {
-        List<GetPropertyClassModel> list =
-        res
+        final rawList = parseListResponse(res, tag: 'GetPropertyClassModel');
+        List<GetPropertyClassModel> list = rawList
+            .whereType<Map>()
             .map<GetPropertyClassModel>(
-              (json) => GetPropertyClassModel.fromJson(json),
-        )
+              (json) => GetPropertyClassModel.fromJson(
+                json is Map<String, dynamic>
+                    ? json
+                    : Map<String, dynamic>.from(json),
+              ),
+            )
             .toList();
-        if (res.isNotEmpty) {
+        if (list.isNotEmpty) {
           if (HiveDataBase.proClassBox != null &&
               HiveDataBase.proClassBox!.isOpen) {
             await HiveDataBase.proClassBox!.clear();
@@ -444,8 +382,10 @@ class DashboardHelper {
         return list;
       }
     } catch (e) {
-      print("GetPropertyClassModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
+      debugPrint("GetPropertyClassModel-->${e.toString()}");
+      if (context.mounted) {
+        Utils.errorSnackBar(msg: e.toString(), context: context);
+      }
       return null;
     }
     return null;
@@ -460,13 +400,18 @@ class DashboardHelper {
         urlEndPoint: AppUrl.getPropertyCategory + schema,
       );
       if (res != null) {
-        List<GetPropertyCategoryModel> list =
-        res
+        final rawList = parseListResponse(res, tag: 'GetPropertyCategoryModel');
+        List<GetPropertyCategoryModel> list = rawList
+            .whereType<Map>()
             .map<GetPropertyCategoryModel>(
-              (json) => GetPropertyCategoryModel.fromJson(json),
-        )
+              (json) => GetPropertyCategoryModel.fromJson(
+                json is Map<String, dynamic>
+                    ? json
+                    : Map<String, dynamic>.from(json),
+              ),
+            )
             .toList();
-        if (res.isNotEmpty) {
+        if (list.isNotEmpty) {
           if (HiveDataBase.proCateBox != null &&
               HiveDataBase.proCateBox!.isOpen) {
             await HiveDataBase.proCateBox!.clear();
@@ -476,8 +421,10 @@ class DashboardHelper {
         return list;
       }
     } catch (e) {
-      print("GetPropertyCategoryModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
+      debugPrint("GetPropertyCategoryModel-->${e.toString()}");
+      if (context.mounted) {
+        Utils.errorSnackBar(msg: e.toString(), context: context);
+      }
       return null;
     }
     return null;
@@ -492,11 +439,18 @@ class DashboardHelper {
         urlEndPoint: AppUrl.getAllArea + schema,
       );
       if (res != null) {
-        List<GetAllAreaModel> list =
-        res
-            .map<GetAllAreaModel>((json) => GetAllAreaModel.fromJson(json))
+        final rawList = parseListResponse(res, tag: 'GetAllAreaModel');
+        List<GetAllAreaModel> list = rawList
+            .whereType<Map>()
+            .map<GetAllAreaModel>(
+              (json) => GetAllAreaModel.fromJson(
+                json is Map<String, dynamic>
+                    ? json
+                    : Map<String, dynamic>.from(json),
+              ),
+            )
             .toList();
-        if (res.isNotEmpty) {
+        if (list.isNotEmpty) {
           if (HiveDataBase.allAreaBox != null &&
               HiveDataBase.allAreaBox!.isOpen) {
             await HiveDataBase.allAreaBox!.clear();
@@ -506,8 +460,10 @@ class DashboardHelper {
         return list;
       }
     } catch (e) {
-      print("GetAllAreaModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
+      debugPrint("GetAllAreaModel-->${e.toString()}");
+      if (context.mounted) {
+        Utils.errorSnackBar(msg: e.toString(), context: context);
+      }
       return null;
     }
     return null;
@@ -522,13 +478,18 @@ class DashboardHelper {
         urlEndPoint: AppUrl.getChargeAreaList + schema,
       );
       if (res != null) {
-        List<GetChargeAreaListModel> list =
-        res
+        final rawList = parseListResponse(res, tag: 'GetChargeAreaListModel');
+        List<GetChargeAreaListModel> list = rawList
+            .whereType<Map>()
             .map<GetChargeAreaListModel>(
-              (json) => GetChargeAreaListModel.fromJson(json),
-        )
+              (json) => GetChargeAreaListModel.fromJson(
+                json is Map<String, dynamic>
+                    ? json
+                    : Map<String, dynamic>.from(json),
+              ),
+            )
             .toList();
-        if (res.isNotEmpty) {
+        if (list.isNotEmpty) {
           if (HiveDataBase.chargeAreaListBox != null &&
               HiveDataBase.chargeAreaListBox!.isOpen) {
             await HiveDataBase.chargeAreaListBox!.clear();
@@ -538,8 +499,10 @@ class DashboardHelper {
         return list;
       }
     } catch (e) {
-      print("GetChargeAreaListModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
+      debugPrint("GetChargeAreaListModel-->${e.toString()}");
+      if (context.mounted) {
+        Utils.errorSnackBar(msg: e.toString(), context: context);
+      }
       return null;
     }
     return null;
@@ -554,13 +517,21 @@ class DashboardHelper {
         urlEndPoint: AppUrl.getAllDepositOffline + schema,
       );
       if (res != null) {
-        List<GetAllDepositOfflineModel> list =
-        res
+        final rawList = parseListResponse(
+          res,
+          tag: 'GetAllDepositOfflineModel',
+        );
+        List<GetAllDepositOfflineModel> list = rawList
+            .whereType<Map>()
             .map<GetAllDepositOfflineModel>(
-              (json) => GetAllDepositOfflineModel.fromJson(json),
-        )
+              (json) => GetAllDepositOfflineModel.fromJson(
+                json is Map<String, dynamic>
+                    ? json
+                    : Map<String, dynamic>.from(json),
+              ),
+            )
             .toList();
-        if (res.isNotEmpty) {
+        if (list.isNotEmpty) {
           if (HiveDataBase.allDepositOfflineBox != null &&
               HiveDataBase.allDepositOfflineBox!.isOpen) {
             await HiveDataBase.allDepositOfflineBox!.clear();
@@ -570,8 +541,10 @@ class DashboardHelper {
         return list;
       }
     } catch (e) {
-      print("GetAllDepositOfflineModel-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
+      debugPrint("GetAllDepositOfflineModel-->${e.toString()}");
+      if (context.mounted) {
+        Utils.errorSnackBar(msg: e.toString(), context: context);
+      }
       return null;
     }
     return null;
@@ -583,7 +556,8 @@ class DashboardHelper {
     try {
       var res = await ApiHelperDio.getData(urlEndPoint: AppUrl.getAllBanks);
       if (res != null) {
-        List<String> response = List<String>.from(res);
+        final rawList = parseListResponse(res, tag: 'getAllBanksBox');
+        List<String> response = rawList.map((e) => e.toString()).toList();
         if (response.isNotEmpty) {
           if (HiveDataBase.getAllBanksBox != null &&
               HiveDataBase.getAllBanksBox!.isOpen) {
@@ -594,8 +568,10 @@ class DashboardHelper {
         return response;
       }
     } catch (e) {
-      print("getAllBanksBox-->${e.toString()}");
-      Utils.errorSnackBar(msg: e.toString(), context: context);
+      debugPrint("getAllBanksBox-->${e.toString()}");
+      if (context.mounted) {
+        Utils.errorSnackBar(msg: e.toString(), context: context);
+      }
       return null;
     }
     return null;
