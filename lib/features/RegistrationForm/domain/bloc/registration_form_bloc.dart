@@ -63,6 +63,7 @@ class RegistrationFormBloc
     on<RegistrationFormSaveLocalDataEvent>(_saveLocalData);
     on<UpdateLocalDataEvent>(_updateLocalDataEvent);
     on<RegistrationFormSelectDateEvent>(_selectDate);
+    on<RegistrationFormSelectAgreementDateEvent>(_selectAgreementDate);
     on<RegistrationFormSetPremiseTypeValue>(_premiseType);
     on<RegistrationFormIsAadhaarEvent>(_isAadhaar);
   }
@@ -190,6 +191,8 @@ class RegistrationFormBloc
   TextEditingController firstController = TextEditingController();
   TextEditingController middleController = TextEditingController();
   TextEditingController lastController = TextEditingController();
+  TextEditingController agreementCopyController = TextEditingController();
+  TextEditingController agreementDateController = TextEditingController();
   TextEditingController guardianNameController = TextEditingController();
   TextEditingController emailIdController = TextEditingController();
   TextEditingController buildingNumberController = TextEditingController();
@@ -198,12 +201,9 @@ class RegistrationFormBloc
   TextEditingController streetController = TextEditingController();
   TextEditingController townController = TextEditingController();
   TextEditingController pinCodeController = TextEditingController();
-  TextEditingController numberKitchenController =
-  TextEditingController(text: "1");
-  TextEditingController numberBathroomController =
-  TextEditingController(text: "1");
-  TextEditingController familyMemberController =
-  TextEditingController(text: "4");
+  TextEditingController numberKitchenController = TextEditingController(text: "1");
+  TextEditingController numberBathroomController = TextEditingController(text: "1");
+  TextEditingController familyMemberController = TextEditingController(text: "4");
   TextEditingController nearestLandmarkController = TextEditingController();
 
   /// Real ID proof number (always send THIS to the API / Hive).
@@ -355,6 +355,8 @@ class RegistrationFormBloc
     firstController.text = "";
     middleController.text = "";
     lastController.text = "";
+    agreementCopyController.text = "";
+    agreementDateController.text = "";
     guardianNameController.text = "";
     emailIdController.text = "";
     buildingNumberController.text = "";
@@ -657,6 +659,8 @@ class RegistrationFormBloc
     firstController.text = data.firstName ?? "";
     middleController.text = data.middleName ?? "";
     lastController.text = data.lastName ?? "";
+    agreementCopyController.text = data.agreementCopy ?? "";
+    agreementDateController.text = data.agreementDate ?? "";
     guardianNameController.text = data.guardianName ?? "";
     emailIdController.text = data.emailId ?? "";
     buildingNumberController.text = data.buildingNumber ?? "";
@@ -1048,8 +1052,7 @@ class RegistrationFormBloc
   }
 
   _selectDate(RegistrationFormSelectDateEvent event, emit) async {
-    if (AppConfig.instanceInit()!.client == Client.hngpl ||
-        AppConfig.instanceInit()!.client == Client.purvaBharti) {
+    if (AppConfig.instanceInit()!.client == Client.hngpl || AppConfig.instanceInit()!.client == Client.purvaBharti) {
       final DateTime now = DateTime.now();
       // Latest allowed birth date: exactly 18 years ago today
       final DateTime maxDob = DateTime(now.year - 18, now.month, now.day);
@@ -1090,6 +1093,21 @@ class RegistrationFormBloc
       }
     }
   }
+  _selectAgreementDate(RegistrationFormSelectAgreementDateEvent event, emit) async {
+    final DateTime? pickedDate = await showDatePicker(
+        context: event.context,
+        initialDate: DateTime.now(),
+        firstDate: DateTime(1880),
+        lastDate: DateTime(2780),
+      );
+
+      if (pickedDate != null) {
+        agreementDateController.text = DateFormat('yyyy-MM-dd').format(pickedDate);
+        _eventCompleted(emit);
+      } else if (kDebugMode) {
+        print("Date is not selected");
+      }
+  }
 
   int _calculateAge(DateTime birthDate) {
     final DateTime today = DateTime.now();
@@ -1129,6 +1147,8 @@ class RegistrationFormBloc
       firstName: firstController.text.trim(),
       middleName: middleController.text.trim(),
       lastName: lastController.text.trim(),
+      agreementCopy: agreementCopyController.text.trim(),
+      agreementDate: agreementDateController.text.trim(),
       guardianType: guardianTypeValue.key ?? "",
       guardianName: guardianNameController.text.trim(),
       emailId: emailIdController.text.trim(),
@@ -1198,6 +1218,7 @@ class RegistrationFormBloc
       // "clientRequestId already exists" check or create a new id.
       isUpdate: isUpdate,
       clientRequestId: editingClientRequestId,
+
     );
   }
 
@@ -1321,6 +1342,9 @@ class RegistrationFormBloc
         label: AppString.lastName,
         value: lastController.text,
       ),
+      if (client == Client.purvaBharti)
+        _buildPopItem(isRequired: true,label: AppString.dob, value: agreementCopyController.text),
+        _buildPopItem(isRequired: true,label: AppString.dob, value: agreementDateController.text),
       if (client == Client.purvaBharti ||
           client == Client.hpoil ||
           client == Client.hngpl)
@@ -1650,14 +1674,6 @@ class RegistrationFormBloc
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // SAVE
-  // ---------------------------------------------------------------------------
-
-  /// Save button on the preview:
-  ///  - internet available -> send directly to the server
-  ///  - no internet (or it drops mid-send) -> save to Hive (same id when editing);
-  ///    RegistrationSyncService uploads it automatically when internet returns
   _saveLocalData(RegistrationFormSaveLocalDataEvent event, emit) async {
     if (isSaveLoader) return; // ignore double taps
     isSaveLoader = true;
@@ -1715,9 +1731,6 @@ class RegistrationFormBloc
           log("Send failed (network), saving offline --> $e");
         }
       }
-
-      // No internet (or it dropped mid-send): save to Hive.
-      // When editing, the helper overwrites the record with the same id.
       if (!completed) {
         completed = await RegistrationFormHelper.addCustRegSyncLocalDB(
           context: event.context,
@@ -1741,14 +1754,8 @@ class RegistrationFormBloc
       AppNavigator.pushAndRemoveUntil(DashboardPage());
     }
   }
-
-  // ---------------------------------------------------------------------------
-  // STATE
-  // ---------------------------------------------------------------------------
-
   _eventCompleted(Emitter<RegistrationFormState> emit) {
     kyc1MaskedController.text = maskAadhaar(kyc1NumberController.text);
-
     emit(
       RegistrationFormGetAllDataState(
         isPageLoader: isPageLoader,
@@ -1811,6 +1818,8 @@ class RegistrationFormBloc
         firstController: firstController,
         middleController: middleController,
         lastController: lastController,
+        agreementCopyController: agreementCopyController,
+        agreementDateController: agreementDateController,
         guardianNameController: guardianNameController,
         emailIdController: emailIdController,
         buildingNumberController: buildingNumberController,

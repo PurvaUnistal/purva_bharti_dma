@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pbg_app/Utils/common_widgets/message_box_one_button_pop.dart';
+import 'package:pbg_app/Utils/common_widgets/res/app_config.dart';
+import 'package:pbg_app/Utils/common_widgets/res/enums.dart';
 import 'package:pbg_app/features/Dashboard/domain/model/get_all_deposit_offline_model.dart';
 
 class DepositPop extends StatelessWidget {
@@ -12,12 +14,12 @@ class DepositPop extends StatelessWidget {
       child: Column(
         children: [
           RowWidget(
-              lText: "Deposit Name",
+              lText: AppConfig.instanceInit()!.client == Client.hngpl ? "Scheme Name" : "Deposit Name",
               rText: schemeTypeValue.depositName ?? ""
           ),
           RowWidget(
-            lText: "Deposit Amount",
-            rText: schemeTypeValue.firstDepositAmountWith.toString(),
+            lText: AppConfig.instanceInit()!.client == Client.hngpl ? "Registration Amount" : "Deposit Amount",
+            rText: AppConfig.instanceInit()!.client == Client.hngpl ? schemeTypeValue.depositAmount.toString() : schemeTypeValue.firstDepositAmountWith.toString(),
           ),
           RowWidget(
               lText: "Scheme Month",

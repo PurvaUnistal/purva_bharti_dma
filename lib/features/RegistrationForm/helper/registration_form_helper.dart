@@ -1,6 +1,7 @@
 import 'package:pbg_app/ExportFile/export_file.dart';
 import 'package:flutter/material.dart';
 import 'package:pbg_app/Utils/common_widgets/res/app_config.dart';
+import 'package:pbg_app/Utils/common_widgets/res/enums.dart';
 
 class RegistrationFormHelper {
   /// Creates a new clientRequestId. Called only for a NEW record.
@@ -24,6 +25,8 @@ class RegistrationFormHelper {
     required String firstName,
     required String middleName,
     required String lastName,
+    required String agreementCopy,
+    required String agreementDate,
     required String guardianType,
     required String guardianName,
     required String emailId,
@@ -83,7 +86,6 @@ class RegistrationFormHelper {
     required String premiseType,
     required File chequePath,
     required File canceledCheque,
-    // NEW: editing keeps the record's original id.
     bool isUpdate = false,
     String? clientRequestId,
   }) async {
@@ -106,6 +108,14 @@ class RegistrationFormHelper {
       }
       if (lastName.isEmpty) {
         return _fail(context, "The Last Name field is required.");
+      }
+      if(AppConfig.instanceInit()!.client == Client.purvaBharti){
+        if (agreementCopy.isEmpty) {
+          return _fail(context, "The Agreement Copy field is required.");
+        }
+        if (agreementDate.isEmpty) {
+          return _fail(context, "The Agreement Date field is required.");
+        }
       }
 
       if (registrationType == "1") {
@@ -440,6 +450,8 @@ class RegistrationFormHelper {
       firstName: s.firstName ?? "",
       middleName: s.middleName ?? "",
       lastName: s.lastName ?? "",
+      agreementCopy: s.agreementCopy,
+      agreementDate: s.agreementDate,
       guardianType: s.guardianType ?? "",
       guardianName: s.guardianName ?? "",
       emailId: s.emailId ?? "",

@@ -5,11 +5,11 @@ class AppString{
 
   static const Map<Client, String> _releaseDates = {
     Client.mahaNagar: "12-03-2026",
-    Client.purvaBharti: "12-10-2026",
+    Client.purvaBharti: "23-12-2026",
     Client.hpoil: "12-03-2026",
     Client.vppl: "12-03-2026",
     Client.vrpl: "12-03-2026",
-    Client.hngpl: "17-11-2026",
+    Client.hngpl: "22-12-2026",
   };
 
   static String get date => "-${_releaseDates[AppConfig.instanceInit()!.client] ?? ""}";
@@ -50,6 +50,8 @@ class AppString{
   static String middleName = 'Middle Name';
   static String lastName = 'Last Name';
   static String guardianType = 'Guardian Type';
+  static String agreementCopy = 'Agreement Copy';
+  static String agreementDate = 'Agreement Date';
   static String guardianName = 'Guardian Name';
   static String emailAddress = 'Email ID';
   static String propertyCategory = 'Property Category';

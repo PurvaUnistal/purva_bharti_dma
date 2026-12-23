@@ -77,6 +77,13 @@ class RegistrationFormSelectDateEvent extends RegistrationFormEvent {
   List<Object?> get props => [context];
 }
 
+class RegistrationFormSelectAgreementDateEvent extends RegistrationFormEvent {
+  final BuildContext context;
+  RegistrationFormSelectAgreementDateEvent({required this.context});
+  @override
+  List<Object?> get props => [context];
+}
+
 class RegistrationFormSetPropertyCategoryValue extends RegistrationFormEvent {
   final dynamic propertyCategoryValue;
   RegistrationFormSetPropertyCategoryValue({required this.propertyCategoryValue});

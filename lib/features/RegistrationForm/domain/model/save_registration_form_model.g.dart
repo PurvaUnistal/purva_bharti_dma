@@ -96,13 +96,15 @@ class SaveRegistrationFormModelAdapter
       dob: fields[72] as String?,
       doorNumber: fields[73] as String?,
       clientRequestId: fields[77] as String?,
+      agreementCopy: fields[78] as String?,
+      agreementDate: fields[79] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, SaveRegistrationFormModel obj) {
     writer
-      ..writeByte(78)
+      ..writeByte(80)
       ..writeByte(0)
       ..write(obj.areaId)
       ..writeByte(1)
@@ -258,7 +260,11 @@ class SaveRegistrationFormModelAdapter
       ..writeByte(76)
       ..write(obj.premiseType)
       ..writeByte(77)
-      ..write(obj.clientRequestId);
+      ..write(obj.clientRequestId)
+      ..writeByte(78)
+      ..write(obj.agreementCopy)
+      ..writeByte(79)
+      ..write(obj.agreementDate);
   }
 
   @override

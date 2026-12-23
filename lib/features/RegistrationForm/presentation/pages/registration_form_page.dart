@@ -107,6 +107,10 @@ class _RegistrationFormPageState extends State<RegistrationFormPage> {
               _firstNameWidget(dataState: dataState),
               _middleNameWidget(dataState: dataState),
               _lastNameWidget(dataState: dataState),
+              if (AppConfig.instanceInit()!.client == Client.purvaBharti) ...[
+                _agreementCopyWidget(dataState: dataState),
+                _agreementDateWidget(dataState: dataState),
+              ],
               if (AppConfig.instanceInit()!.client == Client.purvaBharti ||
                   AppConfig.instanceInit()!.client == Client.hpoil ||
                   AppConfig.instanceInit()!.client == Client.hngpl) ...[
@@ -637,7 +641,50 @@ class _RegistrationFormPageState extends State<RegistrationFormPage> {
       ),
     );
   }
-
+  Widget _agreementCopyWidget({
+    required RegistrationFormGetAllDataState dataState,
+  }) {
+    return ColumnWidget(
+      child: TextFieldWidget(
+        isRequired: true,
+        labelText: AppString.agreementCopy,
+        controller: dataState.agreementCopyController,
+        keyboardType: TextInputType.text,
+        validator: (value) {
+          if (value != dataState.agreementCopyController.text.trim()) {
+            return "Blank space";
+          }
+          return null;
+        },
+      ),
+    );
+  }
+  Widget _agreementDateWidget({required RegistrationFormGetAllDataState dataState}) {
+    return ColumnWidget(
+      child: TextFieldWidget(
+        isRequired: true,
+        labelText: AppString.agreementDate,
+        enabled: true,
+        readOnly: true,
+        controller: dataState.agreementDateController,
+        keyboardType: TextInputType.text,
+        validator: (value) {
+          if (value!.isEmpty) {
+            return "Please enter Agreement Date";
+          }
+          return null;
+        },
+        onChanged: (v) {
+          formGlobalKey.currentState?.validate();
+        },
+        onTap: () {
+          BlocProvider.of<RegistrationFormBloc>(
+            context,
+          ).add(RegistrationFormSelectAgreementDateEvent(context: context));
+        },
+      ),
+    );
+  }
   Widget _guardianDropdown({
     required RegistrationFormGetAllDataState dataState,
   }) {

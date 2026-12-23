@@ -160,6 +160,10 @@ class SaveRegistrationFormModel extends HiveObject implements Equatable {
   final String? premiseType;
   @HiveField(77)
   String? clientRequestId;
+  @HiveField(78)
+  String? agreementCopy;
+  @HiveField(79)
+  String? agreementDate;
   bool isSingleServerLoader = false;
 
   SaveRegistrationFormModel({
@@ -242,6 +246,8 @@ class SaveRegistrationFormModel extends HiveObject implements Equatable {
     this.dob,
     this.doorNumber,
     this.clientRequestId,
+    this.agreementCopy,
+    this.agreementDate,
   });
 
   @override
@@ -325,6 +331,8 @@ class SaveRegistrationFormModel extends HiveObject implements Equatable {
     dob,
     doorNumber,
     clientRequestId,
+    agreementCopy,
+    agreementDate,
   ];
 
   @override
