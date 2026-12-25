@@ -82,6 +82,10 @@ android {
                     appIcon: "@mipmap/agcl_logo",
                     appIconRound: "@mipmap/agcl_logo"
             ]
+            def keystorePropertiesFile = rootProject.file('agcl.properties')
+            if (keystorePropertiesFile.exists()) {
+                keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+            }
             versionCode 1
             versionName "1.0.0-AGCL"
         }
