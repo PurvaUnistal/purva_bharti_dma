@@ -321,6 +321,27 @@ class SelectChqCameraCapture extends RegistrationFormEvent {
   List<Object?> get props => [context];
 }
 
+class SelectAgreementCopyCameraCapture extends RegistrationFormEvent {
+  final BuildContext context;
+  SelectAgreementCopyCameraCapture({required this.context});
+  @override
+  List<Object?> get props => [context];
+}
+
+class SelectAgreementCopyGalleryCapture extends RegistrationFormEvent {
+  final BuildContext context;
+  SelectAgreementCopyGalleryCapture({required this.context});
+  @override
+  List<Object?> get props => [context];
+}
+
+class SelectAgreementCopyFile extends RegistrationFormEvent {
+  final BuildContext context;
+  SelectAgreementCopyFile({required this.context});
+  @override
+  List<Object?> get props => [context];
+}
+
 class RegistrationFormPreviewPageEvent extends RegistrationFormEvent {
   final BuildContext context;
   RegistrationFormPreviewPageEvent({required this.context});

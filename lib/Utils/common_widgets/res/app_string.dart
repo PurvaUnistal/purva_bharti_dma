@@ -5,7 +5,7 @@ class AppString{
 
   static const Map<Client, String> _releaseDates = {
     Client.mahaNagar: "12-03-2026",
-    Client.purvaBharti: "23-12-2026",
+    Client.purvaBharti: "25-12-2026",
     Client.hpoil: "12-03-2026",
     Client.vppl: "12-03-2026",
     Client.vrpl: "12-03-2026",

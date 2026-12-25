@@ -107,10 +107,6 @@ class _RegistrationFormPageState extends State<RegistrationFormPage> {
               _firstNameWidget(dataState: dataState),
               _middleNameWidget(dataState: dataState),
               _lastNameWidget(dataState: dataState),
-              if (AppConfig.instanceInit()!.client == Client.purvaBharti) ...[
-                _agreementCopyWidget(dataState: dataState),
-                _agreementDateWidget(dataState: dataState),
-              ],
               if (AppConfig.instanceInit()!.client == Client.purvaBharti ||
                   AppConfig.instanceInit()!.client == Client.hpoil ||
                   AppConfig.instanceInit()!.client == Client.hngpl) ...[
@@ -146,6 +142,15 @@ class _RegistrationFormPageState extends State<RegistrationFormPage> {
                     ],
                   ),
                   _verticalSpace(),
+                  if (RegistrationFormHelper.isAgreementRequired(
+                    registrationType:
+                    dataState.registrationTypeValue.key ?? "",
+                    propertyCategoryName:
+                    dataState.propertyCategoryValue.name ?? "",
+                  )) ...[
+                    _agreementCopyWidget(dataState: dataState),
+                    _agreementDateWidget(dataState: dataState),
+                  ],
                 ],
               )
                   : Container(),
@@ -645,43 +650,42 @@ class _RegistrationFormPageState extends State<RegistrationFormPage> {
     required RegistrationFormGetAllDataState dataState,
   }) {
     return ColumnWidget(
-      child: TextFieldWidget(
+      child: _photoField(
         isRequired: true,
-        labelText: AppString.agreementCopy,
-        controller: dataState.agreementCopyController,
-        keyboardType: TextInputType.text,
-        validator: (value) {
-          if (value != dataState.agreementCopyController.text.trim()) {
-            return "Blank space";
-          }
-          return null;
-        },
+        title: AppString.agreementCopy,
+        file: dataState.agreementCopyPath,
+        cameraEvent: (c) => SelectAgreementCopyCameraCapture(context: c),
+        galleryEvent: (c) => SelectAgreementCopyGalleryCapture(context: c),
+        fileEvent: (c) => SelectAgreementCopyFile(context: c),
       ),
     );
   }
   Widget _agreementDateWidget({required RegistrationFormGetAllDataState dataState}) {
     return ColumnWidget(
-      child: TextFieldWidget(
-        isRequired: true,
-        labelText: AppString.agreementDate,
-        enabled: true,
-        readOnly: true,
-        controller: dataState.agreementDateController,
-        keyboardType: TextInputType.text,
-        validator: (value) {
-          if (value!.isEmpty) {
-            return "Please enter Agreement Date";
-          }
-          return null;
-        },
-        onChanged: (v) {
-          formGlobalKey.currentState?.validate();
-        },
-        onTap: () {
-          BlocProvider.of<RegistrationFormBloc>(
-            context,
-          ).add(RegistrationFormSelectAgreementDateEvent(context: context));
-        },
+      // The date is set by the picker, which doesn't re-run the validator.
+      // A new key when it goes from empty to filled clears the old error.
+      child: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: dataState.agreementDateController,
+        builder: (_, date, __) => TextFieldWidget(
+          key: ValueKey("agreementDate_${date.text.isEmpty}"),
+          isRequired: true,
+          labelText: AppString.agreementDate,
+          enabled: true,
+          readOnly: true,
+          controller: dataState.agreementDateController,
+          keyboardType: TextInputType.text,
+          validator: (value) {
+            if (value!.isEmpty) {
+              return "Please enter Agreement Date";
+            }
+            return null;
+          },
+          onTap: () {
+            BlocProvider.of<RegistrationFormBloc>(
+              context,
+            ).add(RegistrationFormSelectAgreementDateEvent(context: context));
+          },
+        ),
       ),
     );
   }
@@ -1547,6 +1551,7 @@ class _RegistrationFormPageState extends State<RegistrationFormPage> {
     bool isRequired = false,
     required RegistrationFormEvent Function(BuildContext ctx) cameraEvent,
     required RegistrationFormEvent Function(BuildContext ctx) galleryEvent,
+    RegistrationFormEvent Function(BuildContext ctx)? fileEvent,
   }) {
     return PhotoUploadWidget(
       isRequired: isRequired,
@@ -1565,6 +1570,14 @@ class _RegistrationFormPageState extends State<RegistrationFormPage> {
             if (!mounted) return;
             Navigator.of(context).pop();
             context.read<RegistrationFormBloc>().add(galleryEvent(context));
+          },
+          // "Browse files" is offered only when the field accepts documents.
+          onFile: fileEvent == null
+              ? null
+              : () {
+            if (!mounted) return;
+            Navigator.of(context).pop();
+            context.read<RegistrationFormBloc>().add(fileEvent(context));
           },
         );
       },

@@ -98,6 +98,14 @@ class ViewSyncRecordHelper {
         json["landmark"] = custRegSyncData.nearestLandmark ?? "";
         json["premise_type"] = custRegSyncData.premiseType ?? "";
       }
+      // Agreement fields are filled only for PurvaBharti Commercial / Industrial.
+      final bool isPurvaBharti =
+          AppConfig.instanceInit()!.client == Client.purvaBharti;
+      final String agreementDate = custRegSyncData.agreementDate ?? "";
+      final String agreementCopy = custRegSyncData.agreementCopy ?? "";
+      if (isPurvaBharti && agreementDate.isNotEmpty) {
+        json["agreement_date"] = agreementDate;
+      }
       log("requestBody-->${json}");
       var res = await ApiHelperDio.postDataWithFile(
           urlEndPoint: AppUrl.saveCustomerRegistrationOffline,
@@ -163,6 +171,8 @@ class ViewSyncRecordHelper {
                 path: custRegSyncData.customerConsent == null
                     ? ""
                     : custRegSyncData.customerConsent),
+            if (isPurvaBharti && agreementCopy.isNotEmpty)
+              ImageRequestObject(key: "agreement_copy", path: agreementCopy),
           ]);
       log("res-->${res}");
       if (res != null && res["success"] == 200) {

@@ -14,6 +14,19 @@ class RegistrationFormHelper {
     return null;
   }
 
+  /// Agreement Copy / Date apply only to PurvaBharti registrations whose
+  /// Property Category is Commercial or Industrial. The category is only
+  /// selectable when registrationType is "1".
+  static bool isAgreementRequired({
+    required String registrationType,
+    required String propertyCategoryName,
+  }) {
+    if (AppConfig.instanceInit()!.client != Client.purvaBharti) return false;
+    if (registrationType != "1") return false;
+    final category = propertyCategoryName.toLowerCase();
+    return category.contains("commercial") || category.contains("industrial");
+  }
+
   static Future<dynamic> textFieldValidationCheck({
     required BuildContext context,
     required String registrationType,
@@ -25,8 +38,9 @@ class RegistrationFormHelper {
     required String firstName,
     required String middleName,
     required String lastName,
-    required String agreementCopy,
+    required File agreementCopy,
     required String agreementDate,
+    required bool isAgreementRequired,
     required String guardianType,
     required String guardianName,
     required String emailId,
@@ -109,15 +123,6 @@ class RegistrationFormHelper {
       if (lastName.isEmpty) {
         return _fail(context, "The Last Name field is required.");
       }
-      if(AppConfig.instanceInit()!.client == Client.purvaBharti){
-        if (agreementCopy.isEmpty) {
-          return _fail(context, "The Agreement Copy field is required.");
-        }
-        if (agreementDate.isEmpty) {
-          return _fail(context, "The Agreement Date field is required.");
-        }
-      }
-
       if (registrationType == "1") {
         if (guardianType.isEmpty) {
           return _fail(context, "The Guardian Type field is required.");
@@ -130,6 +135,15 @@ class RegistrationFormHelper {
         }
         if (propertyClassId.isEmpty) {
           return _fail(context, "The Property Class Id field is required.");
+        }
+      }
+
+      if (isAgreementRequired) {
+        if (agreementCopy.path.isEmpty) {
+          return _fail(context, "The Agreement Copy field is required.");
+        }
+        if (agreementDate.isEmpty) {
+          return _fail(context, "The Agreement Date field is required.");
         }
       }
 
@@ -271,6 +285,8 @@ class RegistrationFormHelper {
         firstName: firstName,
         middleName: middleName,
         lastName: lastName,
+        agreementCopy: agreementCopy.path,
+        agreementDate: agreementDate,
         guardianType: guardianType,
         guardianName: guardianName,
         emailId: emailId,

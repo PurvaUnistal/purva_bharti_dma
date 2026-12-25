@@ -246,9 +246,14 @@ class ApiHelperDio {
       final formData = FormData.fromMap(body);
       for (var element in imageRequestObject) {
         if (element.path!.isNotEmpty && !element.path!.startsWith("http")) {
-          final mimeTypeData =
-          lookupMimeType(element.path!, headerBytes: [0xFF, 0xD8])
-              ?.split('/');
+          // Header bytes override the extension, so the JPEG hint is used only
+          // for images. PDF / DOC / DOCX are typed by their extension.
+          final bool isDocument = RegExp(r'\.(pdf|docx?)$', caseSensitive: false)
+              .hasMatch(element.path!);
+          final mimeTypeData = lookupMimeType(
+            element.path!,
+            headerBytes: isDocument ? null : [0xFF, 0xD8],
+          )?.split('/');
           if (mimeTypeData != null && mimeTypeData.length == 2) {
             formData.files.add(
               MapEntry(

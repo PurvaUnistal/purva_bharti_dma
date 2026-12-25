@@ -58,6 +58,9 @@ class RegistrationFormBloc
     on<SelectHouseGalleryCapture>(_selectHouseGalleryCapture);
     on<SelectChqCameraCapture>(_selectChqCameraCapture);
     on<SelectChqGalleryCapture>(_selectChqGalleryCapture);
+    on<SelectAgreementCopyCameraCapture>(_selectAgreementCopyCameraCapture);
+    on<SelectAgreementCopyGalleryCapture>(_selectAgreementCopyGalleryCapture);
+    on<SelectAgreementCopyFile>(_selectAgreementCopyFile);
     on<SchemeTypeDetailEvent>(_selectSchemeTypeDetail);
     on<RegistrationFormPreviewPageEvent>(_previewPage);
     on<RegistrationFormSaveLocalDataEvent>(_saveLocalData);
@@ -191,7 +194,7 @@ class RegistrationFormBloc
   TextEditingController firstController = TextEditingController();
   TextEditingController middleController = TextEditingController();
   TextEditingController lastController = TextEditingController();
-  TextEditingController agreementCopyController = TextEditingController();
+  File agreementCopyPath = File("");
   TextEditingController agreementDateController = TextEditingController();
   TextEditingController guardianNameController = TextEditingController();
   TextEditingController emailIdController = TextEditingController();
@@ -355,7 +358,7 @@ class RegistrationFormBloc
     firstController.text = "";
     middleController.text = "";
     lastController.text = "";
-    agreementCopyController.text = "";
+    agreementCopyPath = File("");
     agreementDateController.text = "";
     guardianNameController.text = "";
     emailIdController.text = "";
@@ -659,7 +662,10 @@ class RegistrationFormBloc
     firstController.text = data.firstName ?? "";
     middleController.text = data.middleName ?? "";
     lastController.text = data.lastName ?? "";
-    agreementCopyController.text = data.agreementCopy ?? "";
+    // Older records hold typed text here, so only an existing file counts.
+    final savedAgreementCopy = File(data.agreementCopy ?? "");
+    agreementCopyPath =
+    savedAgreementCopy.existsSync() ? savedAgreementCopy : File("");
     agreementDateController.text = data.agreementDate ?? "";
     guardianNameController.text = data.guardianName ?? "";
     emailIdController.text = data.emailId ?? "";
@@ -1007,6 +1013,26 @@ class RegistrationFormBloc
     _eventCompleted(emit);
   }
 
+  _selectAgreementCopyCameraCapture(
+      SelectAgreementCopyCameraCapture event, emit) async {
+    final p = await _camera(event.context);
+    if (p != null) agreementCopyPath = p;
+    _eventCompleted(emit);
+  }
+
+  _selectAgreementCopyGalleryCapture(
+      SelectAgreementCopyGalleryCapture event, emit) async {
+    final p = await _gallery(event.context);
+    if (p != null) agreementCopyPath = p;
+    _eventCompleted(emit);
+  }
+
+  _selectAgreementCopyFile(SelectAgreementCopyFile event, emit) async {
+    final p = await MediaPickerHelper.documentPicker(context: event.context);
+    if (p != null) agreementCopyPath = p;
+    _eventCompleted(emit);
+  }
+
   // ---------------------------------------------------------------------------
   // LOCATION / DATES
   // ---------------------------------------------------------------------------
@@ -1135,7 +1161,13 @@ class RegistrationFormBloc
   // VALIDATION + PREVIEW
   // ---------------------------------------------------------------------------
 
+  bool get _isAgreementRequired => RegistrationFormHelper.isAgreementRequired(
+    registrationType: registrationTypeValue.key ?? "",
+    propertyCategoryName: propertyCategoryValue.name ?? "",
+  );
+
   Future _performFieldValidation(RegistrationFormPreviewPageEvent event) async {
+    final bool agreementRequired = _isAgreementRequired;
     return await RegistrationFormHelper.textFieldValidationCheck(
       context: event.context,
       registrationType: registrationTypeValue.key ?? "",
@@ -1147,8 +1179,11 @@ class RegistrationFormBloc
       firstName: firstController.text.trim(),
       middleName: middleController.text.trim(),
       lastName: lastController.text.trim(),
-      agreementCopy: agreementCopyController.text.trim(),
-      agreementDate: agreementDateController.text.trim(),
+      // Blank when the fields are hidden, so stale input is not saved.
+      agreementCopy: agreementRequired ? agreementCopyPath : File(""),
+      agreementDate:
+      agreementRequired ? agreementDateController.text.trim() : "",
+      isAgreementRequired: agreementRequired,
       guardianType: guardianTypeValue.key ?? "",
       guardianName: guardianNameController.text.trim(),
       emailId: emailIdController.text.trim(),
@@ -1342,9 +1377,6 @@ class RegistrationFormBloc
         label: AppString.lastName,
         value: lastController.text,
       ),
-      if (client == Client.purvaBharti)
-        _buildPopItem(isRequired: true,label: AppString.dob, value: agreementCopyController.text),
-        _buildPopItem(isRequired: true,label: AppString.dob, value: agreementDateController.text),
       if (client == Client.purvaBharti ||
           client == Client.hpoil ||
           client == Client.hngpl)
@@ -1392,6 +1424,19 @@ class RegistrationFormBloc
           label: AppString.propertyClass,
           value: propertyClassValue.name ?? "",
         ),
+        if (_isAgreementRequired) ...[
+          _previewPhoto(
+            isRequired: true,
+            title: AppString.agreementCopy,
+            file: agreementCopyPath,
+          ),
+          PopWidget.divider(),
+          _buildPopItem(
+            isRequired: true,
+            label: AppString.agreementDate,
+            value: agreementDateController.text,
+          ),
+        ],
       ],
       _buildPopItem(
         isRequired: true,
@@ -1818,7 +1863,7 @@ class RegistrationFormBloc
         firstController: firstController,
         middleController: middleController,
         lastController: lastController,
-        agreementCopyController: agreementCopyController,
+        agreementCopyPath: agreementCopyPath,
         agreementDateController: agreementDateController,
         guardianNameController: guardianNameController,
         emailIdController: emailIdController,

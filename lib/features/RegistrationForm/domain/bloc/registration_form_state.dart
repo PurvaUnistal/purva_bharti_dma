@@ -90,7 +90,7 @@ class RegistrationFormGetAllDataState extends RegistrationFormState {
   final TextEditingController firstController;
   final TextEditingController middleController;
   final TextEditingController lastController;
-  final TextEditingController agreementCopyController;
+  final File agreementCopyPath;
   final TextEditingController agreementDateController;
   final TextEditingController dobController;
   final TextEditingController guardianNameController;
@@ -208,7 +208,7 @@ class RegistrationFormGetAllDataState extends RegistrationFormState {
     required this.firstController,
     required this.middleController,
     required this.lastController,
-    required this.agreementCopyController,
+    required this.agreementCopyPath,
     required this.agreementDateController,
     required this.dobController,
     required this.guardianNameController,
@@ -326,7 +326,7 @@ class RegistrationFormGetAllDataState extends RegistrationFormState {
     firstController,
     middleController,
     lastController,
-    agreementCopyController,
+    agreementCopyPath,
     agreementDateController,
     dobController,
     guardianNameController,
