@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pbg_app/ExportFile/export_file.dart';
 import 'package:pbg_app/features/RegistrationForm/presentation/widgets/pop_widget.dart';
+import 'package:pbg_app/features/RegistrationForm/helper/aadhaar_helper.dart';
 
 class RegistrationPreviewPage extends StatelessWidget {
   final RegistrationFormBloc bloc;
@@ -203,11 +204,12 @@ class RegistrationPreviewPage extends StatelessWidget {
         bloc.numberKitchenController.text,
         context,
       ),
-      _buildPopItem(
-        AppString.noOfBathroom,
-        bloc.numberBathroomController.text,
-        context,
-      ),
+      if (!bloc.isAGCL)
+        _buildPopItem(
+          AppString.noOfBathroom,
+          bloc.numberBathroomController.text,
+          context,
+        ),
       _buildPopItem(
         AppString.fuel,
         bloc.existingCookingFuelValue.value,
@@ -223,7 +225,9 @@ class RegistrationPreviewPage extends StatelessWidget {
       _buildPopItem(AppString.idProof, bloc.kycDoc1Value.value, context),
       _buildPopItem(
         AppString.idProofNo,
-        bloc.kyc1NumberController.text,
+        bloc.isAadhaarKyc1
+            ? AadhaarHelper.mask(bloc.kyc1NumberController.text)
+            : bloc.kyc1NumberController.text,
         context,
       ),
       Padding(
@@ -270,6 +274,8 @@ class RegistrationPreviewPage extends StatelessWidget {
         textValue:
             bloc.kyc2NumberController.text.isEmpty
                 ? ""
+                : bloc.isAadhaarKyc2
+                ? AadhaarHelper.mask(bloc.kyc2NumberController.text)
                 : bloc.kyc2NumberController.text,
       ),
       Padding(
@@ -328,6 +334,8 @@ class RegistrationPreviewPage extends StatelessWidget {
           textValue:
               bloc.kyc3NumberController.text.isEmpty
                   ? ""
+                  : bloc.isAadhaarKyc3
+                  ? AadhaarHelper.mask(bloc.kyc3NumberController.text)
                   : bloc.kyc3NumberController.text,
         ),
         bloc.isAGCL

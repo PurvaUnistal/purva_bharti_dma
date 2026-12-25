@@ -37,6 +37,14 @@ class GetAllAreaModel {
    dynamic shapeArea;
   @HiveField(10)
    String? readyForConnection;
+  @HiveField(11)
+   String? pinCode;
+
+  /// [pinCode] when it is a usable 6 digit PIN, otherwise null.
+  String? get validPinCode {
+    final String pin = pinCode?.trim() ?? '';
+    return RegExp(r'^[0-9]{6}$').hasMatch(pin) ? pin : null;
+  }
 
   GetAllAreaModel({
     this.gid,
@@ -50,6 +58,7 @@ class GetAllAreaModel {
     this.shapeLe1,
     this.shapeArea,
     this.readyForConnection,
+    this.pinCode,
   });
 
   factory GetAllAreaModel.fromJson(Map<String, dynamic> json) =>
@@ -65,6 +74,7 @@ class GetAllAreaModel {
         shapeLe1: json["shape_le_1"],
         shapeArea: json["shape_area"],
         readyForConnection: json["ready_for_connection"],
+        pinCode: json["pin_code"]?.toString(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -79,6 +89,7 @@ class GetAllAreaModel {
         "shape_le_1": shapeLe1,
         "shape_area": shapeArea,
         "ready_for_connection": readyForConnection,
+        "pin_code": pinCode,
       };
   @override
   String toString() {

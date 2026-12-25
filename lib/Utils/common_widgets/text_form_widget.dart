@@ -12,6 +12,9 @@ class TextFieldWidget extends StatelessWidget {
   final bool enabled;
   final bool readOnly;
   final bool obscureText;
+
+  /// Set to false to block selecting, copying and pasting.
+  final bool enableInteractiveSelection;
   final ValueChanged<String>? onChanged;
   final TextInputType? textInputType;
   final int? maxLength;
@@ -37,6 +40,7 @@ class TextFieldWidget extends StatelessWidget {
     this.enabled = true,
     this.readOnly = false,
     this.obscureText = false,
+    this.enableInteractiveSelection = true,
     this.controller,
     this.initialValue,
     this.onTap,
@@ -94,6 +98,7 @@ class TextFieldWidget extends StatelessWidget {
       inputFormatters: inputFormatters,
       keyboardType: keyboardType,
       obscureText: obscureText,
+      enableInteractiveSelection: enableInteractiveSelection,
       style: TextStyle(
         fontSize: 14,
         color: textColor,

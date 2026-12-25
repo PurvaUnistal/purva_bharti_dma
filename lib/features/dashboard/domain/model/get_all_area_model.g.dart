@@ -28,13 +28,14 @@ class GetAllAreaModelAdapter extends TypeAdapter<GetAllAreaModel> {
       shapeLe1: fields[8] as dynamic,
       shapeArea: fields[9] as dynamic,
       readyForConnection: fields[10] as String?,
+      pinCode: fields[11] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, GetAllAreaModel obj) {
     writer
-      ..writeByte(11)
+      ..writeByte(12)
       ..writeByte(0)
       ..write(obj.gid)
       ..writeByte(1)
@@ -56,7 +57,9 @@ class GetAllAreaModelAdapter extends TypeAdapter<GetAllAreaModel> {
       ..writeByte(9)
       ..write(obj.shapeArea)
       ..writeByte(10)
-      ..write(obj.readyForConnection);
+      ..write(obj.readyForConnection)
+      ..writeByte(11)
+      ..write(obj.pinCode);
   }
 
   @override

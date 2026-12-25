@@ -10,6 +10,7 @@ import 'package:pbg_app/Utils/common_widgets/search_text_field.dart';
 import 'package:pbg_app/features/dashboard/domain/model/get_connection_type_model.dart';
 import 'package:pbg_app/features/dashboard/domain/model/get_name_title_model.dart';
 import 'package:pbg_app/features/dashboard/domain/model/get_property_type_model.dart';
+import 'package:pbg_app/features/RegistrationForm/helper/aadhaar_helper.dart';
 
 class RegistrationFormPage extends StatefulWidget {
   final bool isUpdate;
@@ -300,11 +301,14 @@ class _RegistrationFormPageState extends State<RegistrationFormPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Flexible(
-                      flex: 3,
-                      child: _numberBathroomWidget(stateData: stateData),
-                    ),
-                    _widthSpace(),
+                    // Number of Bathrooms is not captured for AGCL.
+                    if (!_isAGCL) ...[
+                      Flexible(
+                        flex: 3,
+                        child: _numberBathroomWidget(stateData: stateData),
+                      ),
+                      _widthSpace(),
+                    ],
                     Flexible(
                       flex: 3,
                       child: _familyMemberWidget(stateData: stateData),
@@ -1049,6 +1053,11 @@ class _RegistrationFormPageState extends State<RegistrationFormPage> {
           } else if (value.length <= 5) {
             return 'Pin Number must be of 6 digit';
           }
+          final String? areaPinCode =
+              _isAGCL ? stateData.areaValue?.validPinCode : null;
+          if (areaPinCode != null && value != areaPinCode) {
+            return "Pin Code for selected area is $areaPinCode";
+          }
           return null;
         },
       ),
@@ -1213,20 +1222,34 @@ class _RegistrationFormPageState extends State<RegistrationFormPage> {
     );
   }
 
+  /// Error for a filled Aadhaar number that is not 12 digits. An empty field
+  /// is left to the mandatory-field rules.
+  String? _aadhaarError(String? value) {
+    if (value == null || value.isEmpty || AadhaarHelper.isValid(value)) {
+      return null;
+    }
+    return "Aadhaar Number must be of 12 digit";
+  }
+
   Widget _kycDoc1Widget({required RegiFormUpdateDataState stateData}) {
+    final bool isAadhaar =
+        AadhaarHelper.isAadhaar(stateData.identityProofValue?.value);
     return ColumnWidget(
       child: TextFieldWidget(
         fieldKey: _kyc1NumberFieldKey,
         isRequired: true,
         labelText: AppString.idProofNo,
         controller: stateData.kyc1NumberController,
-        keyboardType: TextInputType.text,
-        maxLength: 20,
+        keyboardType: isAadhaar ? TextInputType.number : TextInputType.text,
+        inputFormatters:
+            isAadhaar ? [FilteringTextInputFormatter.digitsOnly] : null,
+        maxLength: isAadhaar ? 12 : 20,
+        enableInteractiveSelection: !isAadhaar,
         validator: (value) {
           if (value != stateData.kyc1NumberController.text.trim()) {
             return "Blank space";
           }
-          return null;
+          return isAadhaar ? _aadhaarError(value) : null;
         },
       ),
     );
@@ -1255,6 +1278,8 @@ class _RegistrationFormPageState extends State<RegistrationFormPage> {
   }
 
   Widget _kycDoc2Widget({required RegiFormUpdateDataState stateData}) {
+    final bool isAadhaar =
+        AadhaarHelper.isAadhaar(stateData.ownershipProofValue?.value);
     return ColumnWidget(
       child: TextFieldWidget(
         fieldKey: _kyc2NumberFieldKey,
@@ -1263,15 +1288,18 @@ class _RegistrationFormPageState extends State<RegistrationFormPage> {
             ? AppString.addProofNo
             : stateData.labelModel.kyc!.uploadDoc2No,
         controller: stateData.kyc2NumberController,
-        keyboardType: TextInputType.text,
-        maxLength: 20,
+        keyboardType: isAadhaar ? TextInputType.number : TextInputType.text,
+        inputFormatters:
+            isAadhaar ? [FilteringTextInputFormatter.digitsOnly] : null,
+        maxLength: isAadhaar ? 12 : 20,
+        enableInteractiveSelection: !isAadhaar,
         validator: (value) {
           if(!_isAGCL){
             if (value != stateData.kyc2NumberController.text.trim()) {
               return "Blank space";
             }
           }
-          return null;
+          return isAadhaar ? _aadhaarError(value) : null;
         },
       ),
     );
@@ -1314,6 +1342,8 @@ class _RegistrationFormPageState extends State<RegistrationFormPage> {
   }
 
   Widget _kycDoc3Widget({required RegiFormUpdateDataState stateData}) {
+    final bool isAadhaar = _isAGCL &&
+        AadhaarHelper.isAadhaar(stateData.addressProofValue?.value);
     return ColumnWidget(
       child: TextFieldWidget(
         fieldKey: _kyc3NumberFieldKey,
@@ -1322,13 +1352,16 @@ class _RegistrationFormPageState extends State<RegistrationFormPage> {
             ? AppString.ownershipProperty
             : stateData.labelModel.kyc!.uploadDoc3No,
         controller: stateData.kyc3NumberController,
-        keyboardType: TextInputType.text,
-        maxLength: 20,
+        keyboardType: isAadhaar ? TextInputType.number : TextInputType.text,
+        inputFormatters:
+            isAadhaar ? [FilteringTextInputFormatter.digitsOnly] : null,
+        maxLength: isAadhaar ? 12 : 20,
+        enableInteractiveSelection: !isAadhaar,
         validator: (value) {
           if (value != stateData.kyc3NumberController.text.trim()) {
             return "Blank space";
           }
-          return null;
+          return isAadhaar ? _aadhaarError(value) : null;
         },
       ),
     );

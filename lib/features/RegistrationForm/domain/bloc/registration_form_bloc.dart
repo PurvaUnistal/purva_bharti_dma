@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pbg_app/ExportFile/export_file.dart';
 import 'package:pbg_app/Utils/common_widgets/res/app_config.dart';
 import 'package:pbg_app/Utils/common_widgets/res/enums.dart';
+import 'package:pbg_app/features/RegistrationForm/helper/aadhaar_helper.dart';
 import 'package:pbg_app/features/RegistrationForm/presentation/widgets/DepositOfflinePop.dart';
 import 'package:pbg_app/features/RegistrationForm/presentation/widgets/registration_preview_page.dart';
 import 'package:pbg_app/features/dashboard/domain/model/get_connection_type_model.dart';
@@ -224,9 +225,12 @@ class RegistrationFormBloc extends Bloc<RegistrationFormEvent, RegistrationFormS
   final TextEditingController numberBathroomController = TextEditingController(text: "1");
   final TextEditingController familyMemberController = TextEditingController(text: "4");
   final TextEditingController nearestLandmarkController = TextEditingController();
-  final TextEditingController kyc1NumberController = TextEditingController();
-  final TextEditingController kyc2NumberController = TextEditingController();
-  final TextEditingController kyc3NumberController = TextEditingController();
+  late final TextEditingController kyc1NumberController =
+      AadhaarTextController(isAadhaar: () => isAadhaarKyc1);
+  late final TextEditingController kyc2NumberController =
+      AadhaarTextController(isAadhaar: () => isAadhaarKyc2);
+  late final TextEditingController kyc3NumberController =
+      AadhaarTextController(isAadhaar: () => isAadhaarKyc3);
   final TextEditingController custBankAccNumberController = TextEditingController();
   final TextEditingController custIfscCodeController = TextEditingController();
   final TextEditingController custBankAddController = TextEditingController();
@@ -291,6 +295,15 @@ class RegistrationFormBloc extends Bloc<RegistrationFormEvent, RegistrationFormS
 
   String get regTypeKey => isAGCL ? (regFromVal.key?.toString() ?? "") : (registrationTypeValue.key?.toString() ?? "");
   String get regTypeValue => isAGCL ? (regFromVal.name?.toString() ?? "") : (registrationTypeValue.value?.toString() ?? "");
+
+  /// PIN code of the selected area (AGCL only), empty when there is none.
+  String get areaPinCode => isAGCL ? (areaValue.validPinCode ?? "") : "";
+
+  /// Whether each KYC number field currently holds an Aadhaar number.
+  /// The Ownership Proof number field (KYC 3) exists only for AGCL.
+  bool get isAadhaarKyc1 => AadhaarHelper.isAadhaar(kycDoc1Value.value);
+  bool get isAadhaarKyc2 => AadhaarHelper.isAadhaar(kycDoc2Value.value);
+  bool get isAadhaarKyc3 => isAGCL && AadhaarHelper.isAadhaar(addressProofValue.value);
 
   _pageLoad(RegistrationFormPageLoadEvent event,  emit) async {
     emit(RegistrationFormInitialState());
@@ -537,7 +550,7 @@ class RegistrationFormBloc extends Bloc<RegistrationFormEvent, RegistrationFormS
     altMobileController.text = c.alternateNumber ?? '';
     colonyController.text = c.address ?? '';
     emailIdController.text = c.emailId ?? '';
-    pinCodeController.text = c.pinCode ?? '';
+    pinCodeController.text = areaPinCode.isNotEmpty ? areaPinCode : (c.pinCode ?? '');
     streetController.text = c.state ?? '';
 
     customerSuggestions = [];
@@ -562,7 +575,9 @@ class RegistrationFormBloc extends Bloc<RegistrationFormEvent, RegistrationFormS
 
   _setChargeAreaValue(RegistrationFormSetChargeAreaValue event,  emit) {
     chargeAreaValue = event.chargeAreaValue;
+    final String previousPinCode = areaPinCode;
     areaValue = GetAllAreaModel();
+    _applyAreaPinCode(previousPinCode);
     listOfAllArea = [];
     if (chargeAreaValue.gid != null) {
       final List<GetAllAreaModel> dataList = HiveDataBase.allAreaBox?.values.toSet().toList() ?? [];
@@ -572,8 +587,21 @@ class RegistrationFormBloc extends Bloc<RegistrationFormEvent, RegistrationFormS
   }
 
   _setAreaValue(RegistrationFormSetAreaValue event,  emit) {
+    final String previousPinCode = areaPinCode;
     areaValue = event.areaValue;
+    _applyAreaPinCode(previousPinCode);
     _eventCompleted(emit);
+  }
+
+  /// Fills the PIN code from the newly selected area. If that area has none,
+  /// the previous area's PIN is removed; a PIN typed by hand is kept.
+  void _applyAreaPinCode(String previousPinCode) {
+    if (areaPinCode.isNotEmpty) {
+      pinCodeController.text = areaPinCode;
+    } else if (previousPinCode.isNotEmpty &&
+        pinCodeController.text == previousPinCode) {
+      pinCodeController.clear();
+    }
   }
 
   _setGuardianTypeValue(RegistrationFormSetGuardianTypeValue event,  emit) {
@@ -634,17 +662,38 @@ class RegistrationFormBloc extends Bloc<RegistrationFormEvent, RegistrationFormS
   }
 
   _setKycDoc1Value(RegistrationFormSetKycDoc1Value event,  emit) {
+    final bool wasAadhaar = isAadhaarKyc1;
+    final String? previousKey = kycDoc1Value.key;
     kycDoc1Value = event.kycDoc1Value;
+    _clearOnAadhaarSwitch(kyc1NumberController,
+        changed: previousKey != kycDoc1Value.key,
+        involvesAadhaar: wasAadhaar || isAadhaarKyc1);
     _eventCompleted(emit);
   }
 
   _setKycDoc2Value(RegistrationFormSetKycDoc2Value event,  emit) {
+    final bool wasAadhaar = isAadhaarKyc2;
+    final String? previousKey = kycDoc2Value.key;
     kycDoc2Value = event.kycDoc2Value;
+    _clearOnAadhaarSwitch(kyc2NumberController,
+        changed: previousKey != kycDoc2Value.key,
+        involvesAadhaar: wasAadhaar || isAadhaarKyc2);
     _eventCompleted(emit);
   }
   _setAddressProofEvent(RegistrationFormAddressProofEvent event,  emit) {
+    final bool wasAadhaar = isAadhaarKyc3;
+    final String? previousKey = addressProofValue.key;
     addressProofValue = event.addressProofValue;
+    _clearOnAadhaarSwitch(kyc3NumberController,
+        changed: previousKey != addressProofValue.key,
+        involvesAadhaar: wasAadhaar || isAadhaarKyc3);
     _eventCompleted(emit);
+  }
+
+  /// A number typed for one document must not carry over to or from Aadhaar.
+  void _clearOnAadhaarSwitch(TextEditingController controller,
+      {required bool changed, required bool involvesAadhaar}) {
+    if (changed && involvesAadhaar) controller.clear();
   }
 
   _setKycDoc3Value(RegistrationFormSetKycDoc3Value event,  emit) {

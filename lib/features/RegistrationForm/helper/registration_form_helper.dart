@@ -4,6 +4,7 @@ import 'package:pbg_app/Utils/common_widgets/res/app_config.dart';
 import 'package:pbg_app/features/dashboard/domain/model/get_connection_type_model.dart';
 import 'package:pbg_app/features/dashboard/domain/model/get_name_title_model.dart';
 import 'package:pbg_app/features/dashboard/domain/model/get_property_type_model.dart';
+import 'package:pbg_app/features/RegistrationForm/helper/aadhaar_helper.dart';
 
 class RegistrationFormHelper {
   static bool _blank(String? v) => v == null || v.trim().isEmpty;
@@ -198,6 +199,13 @@ class RegistrationFormHelper {
             msg: "Please enter a valid 6 digit Pin Code.", context: context);
         return null;
       }
+      final String? areaPinCode = isAGCL ? area.validPinCode : null;
+      if (areaPinCode != null && pinCode.trim() != areaPinCode) {
+        Utils.errorSnackBar(
+            msg: "Pin Code for selected area is $areaPinCode.",
+            context: context);
+        return null;
+      }
       if (_blank(lat) || _blank(long)) {
         Utils.errorSnackBar(
             msg:
@@ -211,7 +219,8 @@ class RegistrationFormHelper {
         if (_blank(numberKitchen)) {
           if (_fail(context, "No. of Kitchen")) return null;
         }
-        if (_blank(numberBathroom)) {
+        // Number of Bathrooms is hidden for AGCL.
+        if (!isAGCL && _blank(numberBathroom)) {
           if (_fail(context, "No. of Bathroom")) return null;
         }
         if (_blank(existingCookingFuel.key?.toString())) {
@@ -228,6 +237,25 @@ class RegistrationFormHelper {
       }
       if (_blank(kyc1Number)) {
         if (_fail(context, "KYC (Identification Proof) Number")) return null;
+      }
+      // A filled Aadhaar number must be 12 digits, in whichever KYC field it
+      // is. Ownership Proof is checked only when its field is on screen.
+      final List<List<String?>> aadhaarFields = [
+        ["KYC (Identification Proof)", kycDoc1.value, kyc1Number],
+        ["KYC (Address Proof)", kycDoc2.value, kyc2Number],
+        if (isAGCL && requiresFullDetails)
+          ["Ownership Proof", addressProof.value, kyc3Number],
+      ];
+      for (final field in aadhaarFields) {
+        final String number = field[2] ?? "";
+        if (AadhaarHelper.isAadhaar(field[1]) &&
+            number.isNotEmpty &&
+            !AadhaarHelper.isValid(number)) {
+          Utils.errorSnackBar(
+              msg: "Please enter a valid 12 digit Aadhaar number for ${field[0]}.",
+              context: context);
+          return null;
+        }
       }
       if (idFrontPath.path.isEmpty) {
         if (_fail(context, "Id Proof Front Image")) return null;
