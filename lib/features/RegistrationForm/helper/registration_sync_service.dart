@@ -7,10 +7,14 @@ import 'package:flutter/material.dart';
 import 'package:pbg_app/ExportFile/export_file.dart';
 import 'package:pbg_app/Utils/common_widgets/res/app_config.dart';
 import 'package:pbg_app/Utils/common_widgets/res/app_navigator.dart';
+import 'package:pbg_app/Utils/common_widgets/res/enums.dart';
 import 'package:pbg_app/features/RegistrationForm/helper/registration_form_helper.dart';
 
-/// Uploads registration records saved offline (Hive) automatically as soon
-/// as the internet comes back, from ANY screen.
+/// Uploads registration records queued in Hive.
+///
+/// Automatic upload applies only to [isDirectSubmitClient]; all other
+/// clients upload only when the user taps Sync under View and Sync Records.
+/// For direct-submit clients it runs as soon as the internet comes back.
 ///
 /// Triggers:
 ///   1. Network change (Wi-Fi / mobile data on)
@@ -24,6 +28,12 @@ import 'package:pbg_app/features/RegistrationForm/helper/registration_form_helpe
 class RegistrationSyncService {
   RegistrationSyncService._();
   static final RegistrationSyncService instance = RegistrationSyncService._();
+
+  /// HNGPL: Save submits straight to the server when online, and records
+  /// saved offline may be uploaded automatically.
+  /// Other clients: Save only queues in Hive; the user syncs manually.
+  bool get isDirectSubmitClient =>
+      AppConfig.instanceInit()?.client == Client.hngpl;
 
   static const Duration _retryInterval = Duration(minutes: 1);
   static const Duration _debounce = Duration(seconds: 3);
@@ -88,6 +98,7 @@ class RegistrationSyncService {
 
   /// Schedules a background sync; quick repeated triggers become one run.
   void trigger() {
+    if (!isDirectSubmitClient) return; // manual Sync only
     _debounceTimer?.cancel();
     _debounceTimer = Timer(_debounce, () => syncPending());
   }
@@ -190,8 +201,8 @@ class RegistrationSyncService {
       if (ctx != null) {
         Utils.successSnackBar(
           msg: uploaded == 1
-              ? "1 offline record synced successfully"
-              : "$uploaded offline records synced successfully",
+              ? "1 record synced successfully"
+              : "$uploaded records synced successfully",
           context: ctx,
         );
       }

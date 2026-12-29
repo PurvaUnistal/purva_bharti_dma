@@ -70,8 +70,11 @@ class ViewSyncRecordBloc
     _loadFromBox();
     _eventCompleted(emit);
 
-    // Opening the list with internet available also flushes the queue.
-    if (isConnective && listOfRegistrationForm.isNotEmpty) {
+    // For direct-submit clients, opening the list with internet available
+    // also flushes the queue. Others upload only via the Sync buttons.
+    if (RegistrationSyncService.instance.isDirectSubmitClient &&
+        isConnective &&
+        listOfRegistrationForm.isNotEmpty) {
       unawaited(RegistrationSyncService.instance.syncPending());
     }
   }

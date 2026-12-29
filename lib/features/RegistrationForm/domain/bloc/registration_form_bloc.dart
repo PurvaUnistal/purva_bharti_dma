@@ -1731,9 +1731,11 @@ class RegistrationFormBloc
 
     bool completed = false;
     try {
-      final online = await RegistrationSyncService.instance.hasInternet();
+      // Only direct-submit clients send on Save; others always queue in Hive.
+      final sendNow = RegistrationSyncService.instance.isDirectSubmitClient &&
+          await RegistrationSyncService.instance.hasInternet();
 
-      if (online) {
+      if (sendNow) {
         try {
           final res = await ViewSyncRecordHelper.sendData(
             context: event.context,

@@ -2,11 +2,12 @@ import 'package:pbg_app/ExportFile/export_file.dart';
 import 'package:flutter/material.dart';
 import 'package:pbg_app/Utils/common_widgets/res/app_config.dart';
 import 'package:pbg_app/Utils/common_widgets/res/enums.dart';
+import 'package:pbg_app/features/RegistrationForm/helper/registration_sync_service.dart';
+import 'package:uuid/uuid.dart';
 
 class RegistrationFormHelper {
   /// Creates a new clientRequestId. Called only for a NEW record.
-  static String newClientRequestId() =>
-      DateTime.now().microsecondsSinceEpoch.toString();
+  static String newClientRequestId() => const Uuid().v4();
 
   /// Shows the error and returns null, so every check can be one line.
   static Null _fail(BuildContext context, String msg) {
@@ -410,12 +411,17 @@ class RegistrationFormHelper {
       }
 
       final entry = _buildEntry(custRegSyncStore, requestId);
+      // Direct-submit clients only reach here when offline.
+      final bool autoSync =
+          RegistrationSyncService.instance.isDirectSubmitClient;
 
       // Editing a record that is still queued: overwrite it by key.
       if (isUpdate && existingKey != null) {
         await hiveBox.put(existingKey, entry);
         Utils.successSnackBar(
-          msg: "No internet. Record updated offline and will sync automatically.",
+          msg: autoSync
+              ? "No internet. Record updated offline and will sync automatically."
+              : "Record updated. Please sync it from View and Sync Records.",
           context: context,
         );
         return true;
@@ -434,7 +440,9 @@ class RegistrationFormHelper {
       log("custRegSyncAdd$entry");
       await hiveBox.add(entry);
       Utils.successSnackBar(
-        msg: "No internet. Data saved offline and will sync automatically.",
+        msg: autoSync
+            ? "No internet. Data saved offline and will sync automatically."
+            : "Data saved. Please sync it from View and Sync Records.",
         context: context,
       );
       return true;

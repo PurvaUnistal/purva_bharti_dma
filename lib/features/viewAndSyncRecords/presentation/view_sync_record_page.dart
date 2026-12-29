@@ -25,8 +25,8 @@ class _ViewSyncRecordPageState extends State<ViewSyncRecordPage> {
   void initState() {
     super.initState();
     BlocProvider.of<InternetBloc>(context).add(OnConnectedEvent());
-    // ViewSyncRecordBloc refreshes itself (Hive box watch + syncState) and
-    // starts a sync on load when online, so nothing else is needed here.
+    // ViewSyncRecordBloc refreshes itself (Hive box watch + syncState) and,
+    // for direct-submit clients only, starts a sync on load when online.
     _loadList();
   }
 
@@ -60,7 +60,7 @@ class _ViewSyncRecordPageState extends State<ViewSyncRecordPage> {
   Future<void> _uploadAll() async {
     if (RegistrationSyncService.instance.isSyncing) {
       Utils.successSnackBar(
-        msg: "Records are already syncing automatically. Please wait.",
+        msg: "Sync already in progress, please wait.",
         context: context,
       );
       return;
